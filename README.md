@@ -1,4 +1,4 @@
-# polar_rs — fast exact Rayleigh–Sommerfeld for rotationally symmetric systems
+# FastRSPolar — fast exact Rayleigh–Sommerfeld for rotationally symmetric systems
 
 Computes the scalar RS field (first kind, **exact kernel including the 1/(kr) term**,
 no Fresnel/Fraunhofer/Debye approximation) on a polar observation grid (ro, φo) at
@@ -43,13 +43,13 @@ Requires a C++17 compiler with OpenMP, CMake ≥ 3.18, Python with numpy and pyb
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build -j
 
-The build copies the library into `python/`, next to `polar_rs.py`. To use it, put that
-folder on the path (`export PYTHONPATH=/path/to/polar_rs/python`, or `sys.path.insert`),
-then `import polar_rs`. If the library isn't next to `polar_rs.py`, the loader also looks
-in `../build`, `../build/Release` and `$POLAR_RS_PATH`.
+The build copies the library into `python/`, next to `fastrspolar.py`. To use it, put that
+folder on the path (`export PYTHONPATH=/path/to/FastRSPolar/python`, or `sys.path.insert`),
+then `import fastrspolar`. If the library isn't next to `fastrspolar.py`, the loader also looks
+in `../build`, `../build/Release` and `$FASTRSPOLAR_PATH`.
 
 **The library only loads in the Python it was built for.** Its file name carries the ABI
-tag (`_polar_rs.cpython-312-x86_64-linux-gnu.so` = CPython 3.12). CMake builds for, in
+tag (`_fastrspolar.cpython-312-x86_64-linux-gnu.so` = CPython 3.12). CMake builds for, in
 this order: `-DPython_EXECUTABLE=...` if given, else the active conda env / venv
 (`$CONDA_PREFIX`, `$VIRTUAL_ENV`), else the first `python3` on PATH. So activate your env
 before configuring, or pass the interpreter explicitly:
@@ -58,7 +58,7 @@ before configuring, or pass the interpreter explicitly:
     cmake -S . -B build                       # picks $CONDA_PREFIX/bin/python
     cmake -S . -B build -DPython_EXECUTABLE=$(which python)   # or explicitly
 
-Configure prints `polar_rs: building for Python X.Y (...), module suffix ...` and stops
+Configure prints `FastRSPolar: building for Python X.Y (...), module suffix ...` and stops
 with an error if that suffix would not be importable by the chosen interpreter.
 Switching interpreters in an existing build directory is handled (cached Python results
 are cleared); deleting `build/` also always works.
@@ -66,14 +66,14 @@ are cleared); deleting `build/` also always works.
 One binary contains AVX-512, AVX2+FMA and scalar engines, each compiled with its own
 flags; the fastest one the CPU supports is picked at run time (cpuid/xgetbv), so the
 .pyd is safe to copy to other machines. Override with `isa="avx2"` etc. or the
-environment variable `POLAR_RS_ISA`. LTO/LTCG is disabled on purpose (it could merge
+environment variable `FASTRSPOLAR_ISA`. LTO/LTCG is disabled on purpose (it could merge
 AVX-512 code into the generic paths). Do not add `/fp:fast` or `-ffast-math`.
 
 ## Usage
 
 ```python
 import numpy as np
-import polar_rs as prs                      # python/polar_rs.py + _polar_rs.pyd
+import fastrspolar as frp                   # python/fastrspolar.py + _fastrspolar.pyd
 
 lam = 0.5e-6; k = 2*np.pi/lam
 a, z, R = 5e-3, 100e-3, 2e-3                # pupil radius, distance, ring radius
@@ -85,18 +85,18 @@ def pupil(rho, phi):                        # E0 = A exp(ikΦ), Φ = -(r0 + OPD)
 
 ro  = R + np.linspace(-50e-6, 50e-6, 1000)
 phi = np.linspace(0, 2*np.pi, 720, endpoint=False)
-rho, w = prs.gauss_legendre(a, prs.suggest_n_rho(a, z, lam, ro.max()))
+rho, w = frp.gauss_legendre(a, frp.suggest_n_rho(a, z, lam, ro.max()))
 
-U = prs.field(pupil, rho, w, ro, phi, z, lam, nmax=45)     # (1000, 720) complex
+U = frp.field(pupil, rho, w, ro, phi, z, lam, nmax=45)     # (1000, 720) complex
 I = np.abs(U)**2
 ```
 
 Many pupils, same geometry (aberration sweeps, tolerancing): build the kernel table once.
 
 ```python
-Kh = prs.kernel_table(rho, ro, z, lam, nmax=45, single=True)   # (46, n_ro, n_rho)
+Kh = frp.kernel_table(rho, ro, z, lam, nmax=45, single=True)   # (46, n_ro, n_rho)
 for opd_case in cases:
-    U = prs.field(make_pupil(opd_case), rho, w, ro, phi, z, lam, 45, kernel=Kh)
+    U = frp.field(make_pupil(opd_case), rho, w, ro, phi, z, lam, 45, kernel=Kh)
 ```
 
 `single=True` halves memory; the contraction then runs in complex64 (~3e-7 relative).
@@ -110,7 +110,7 @@ for opd_case in cases:
 | `pupil_harmonics(pupil, rho, nmax, nphi=None)` | pn(ρi) and the truncated tail |
 | `pupil_weights(p, rho, w)` | A = w·ρ·p, input of the fused C++ call |
 | `contract(Kh, A)` / `synthesize(Un, phi_o)` | Table × pupil, harmonics → azimuths |
-| `_polar_rs.field_harmonics(rho, ro, A, z, wavelength, ...)` | Fused C++: Un[j, n], no table stored |
+| `_fastrspolar.field_harmonics(rho, ro, A, z, wavelength, ...)` | Fused C++: Un[j, n], no table stored |
 | `angular_intervals(...)` | M used per (ro, ρ) (cost diagnostics) |
 | `info()` | CPU features, selected ISA, thread count |
 
@@ -137,7 +137,7 @@ the number of azimuths is free.
 
 ## Tests
 
-    python tests/test_polar_rs.py   # sincos accuracy, vs brute-force RS (~6e-13), ISA agreement, convergence
+    python tests/test_fastrspolar.py   # sincos accuracy, vs brute-force RS (~6e-13), ISA agreement, convergence
     python tests/bench.py [n_ro]
 
 ## Limits
@@ -146,3 +146,7 @@ Requires coaxial geometry: planar pupil at z = 0 and observation plane at z, bot
 perpendicular to the axis. Anything non-symmetric (decentre, tilt, aberrations) must be
 expressible in the pupil field P(ρ, φ); a tilted observation plane breaks the method.
 For a z-scan, call once per z (pupil harmonics can be reused).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

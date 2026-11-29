@@ -70,7 +70,7 @@ static bool cpu_avx2() {
 
 static std::string pick_isa(std::string req) {
     if (req == "auto") {
-        if (const char* e = std::getenv("POLAR_RS_ISA")) req = e;
+        if (const char* e = std::getenv("FASTRSPOLAR_ISA")) req = e;
     }
     const bool a5 = cpu_avx512(), a2 = cpu_avx2();
     if (req == "auto") return a5 ? "avx512" : (a2 ? "avx2" : "scalar");
@@ -270,7 +270,7 @@ static py::dict info() {
     return d;
 }
 
-PYBIND11_MODULE(_polar_rs, m) {
+PYBIND11_MODULE(_fastrspolar, m) {
     m.doc() = "Angular-harmonic (polar) evaluation of the Rayleigh-Sommerfeld integral";
     m.def("kernel_harmonics", &kernel_harmonics,
           py::arg("rho"), py::arg("ro"), py::arg("z"), py::arg("wavelength"), py::arg("nmax"),

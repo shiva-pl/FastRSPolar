@@ -1,7 +1,7 @@
 r"""Polar angular-harmonic Rayleigh-Sommerfeld propagation (Python side).
 
 The pupil field P(rho, phi) and its aberrations live in Python; the C++ extension
-(_polar_rs) only evaluates the rotationally invariant RS kernel and projects it
+(_fastrspolar) only evaluates the rotationally invariant RS kernel and projects it
 onto angular harmonics -- the part that costs sincos on a fine angular grid.
 
     U(ro, phi_o) = sum_n exp(i n phi_o) sum_i w_i rho_i p_n(rho_i) Kh_|n|(rho_i, ro)
@@ -19,34 +19,34 @@ import numpy as np
 
 
 def _load_extension():
-    """Import _polar_rs from sys.path, $POLAR_RS_PATH, next to this file, or ../build.
+    """Import _fastrspolar from sys.path, $FASTRSPOLAR_PATH, next to this file, or ../build.
 
     Gives an actionable error if the library exists but was built for another Python.
     """
     import glob, importlib, importlib.machinery, importlib.util, os, sys
     try:
-        return importlib.import_module("_polar_rs")
+        return importlib.import_module("_fastrspolar")
     except ModuleNotFoundError as e:
-        if e.name != "_polar_rs":
+        if e.name != "_fastrspolar":
             raise
         first = e
     # (any other ImportError -- e.g. a missing libgomp -- propagates with its own message)
     here = os.path.dirname(os.path.abspath(__file__))
-    dirs = [d for d in os.environ.get("POLAR_RS_PATH", "").split(os.pathsep) if d]
+    dirs = [d for d in os.environ.get("FASTRSPOLAR_PATH", "").split(os.pathsep) if d]
     dirs += [here, os.path.join(here, "..", "build"), os.path.join(here, "..", "build", "Release")]
     found = []
     for d in dirs:
-        found += [f for f in sorted(glob.glob(os.path.join(d, "_polar_rs*")))
+        found += [f for f in sorted(glob.glob(os.path.join(d, "_fastrspolar*")))
                   if f.endswith((".so", ".pyd")) and f not in found]
     suffixes = importlib.machinery.EXTENSION_SUFFIXES
     # accept the exact ABI tag (e.g. .cpython-312-x86_64-linux-gnu.so) or an untagged name;
     # a library tagged for another interpreter must not be loaded (crash / undefined symbols)
-    untagged = {"_polar_rs.so", "_polar_rs.pyd"}
+    untagged = {"_fastrspolar.so", "_fastrspolar.pyd"}
     usable = [f for f in found if f.endswith(suffixes[0]) or os.path.basename(f) in untagged]
     if usable:
-        spec = importlib.util.spec_from_file_location("_polar_rs", usable[0])
+        spec = importlib.util.spec_from_file_location("_fastrspolar", usable[0])
         mod = importlib.util.module_from_spec(spec)
-        sys.modules["_polar_rs"] = mod
+        sys.modules["_fastrspolar"] = mod
         spec.loader.exec_module(mod)
         return mod
     py = f"{sys.version_info.major}.{sys.version_info.minor}"
@@ -58,9 +58,9 @@ def _load_extension():
             f"    cmake -S . -B build -DPython_EXECUTABLE={sys.executable}\n"
             f"    cmake --build build -j") from first
     raise ImportError(
-        "Cannot find the compiled _polar_rs library. Searched sys.path and:\n    "
+        "Cannot find the compiled _fastrspolar library. Searched sys.path and:\n    "
         + "\n    ".join(os.path.abspath(d) for d in dirs)
-        + "\nBuild it (see README) or set POLAR_RS_PATH to the directory holding _polar_rs*.so") from first
+        + "\nBuild it (see README) or set FASTRSPOLAR_PATH to the directory holding _fastrspolar*.so") from first
 
 
 _ext = _load_extension()

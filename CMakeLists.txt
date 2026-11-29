@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(polar_rs LANGUAGES CXX)
+project(FastRSPolar LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,7 @@ endif()
 # Switching interpreters in an existing build dir: drop FindPython's cached results
 # (include dir, library, ...) from the old one, or it rejects the new interpreter.
 if(DEFINED _PRS_LAST_PYTHON AND NOT "${_PRS_LAST_PYTHON}" STREQUAL "${Python_EXECUTABLE}")
-  message(STATUS "polar_rs: interpreter changed (${_PRS_LAST_PYTHON} -> ${Python_EXECUTABLE}), clearing cached Python results")
+  message(STATUS "FastRSPolar: interpreter changed (${_PRS_LAST_PYTHON} -> ${Python_EXECUTABLE}), clearing cached Python results")
   get_cmake_property(_cached CACHE_VARIABLES)
   foreach(_v IN LISTS _cached)
     if(_v MATCHES "^_?(Python|PYTHON|PythonInterp|PythonLibs)_" AND NOT _v STREQUAL "Python_EXECUTABLE")
@@ -67,13 +67,13 @@ endif()
 find_package(OpenMP REQUIRED COMPONENTS CXX)
 
 # NO_EXTRAS: no LTO / LTCG, so the per-file ISA flags below stay isolated per translation unit
-pybind11_add_module(_polar_rs NO_EXTRAS src/module.cpp src/engine_scalar.cpp)
+pybind11_add_module(_fastrspolar NO_EXTRAS src/module.cpp src/engine_scalar.cpp)
 
 # x86-64: add AVX2 and AVX-512 engines, each compiled with its own ISA flags.
 # The module picks one at run time (cpuid), so the binary runs on any x86-64 CPU.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|x64)$")
-  target_sources(_polar_rs PRIVATE src/engine_avx2.cpp src/engine_avx512.cpp)
-  target_compile_definitions(_polar_rs PRIVATE PRS_HAVE_AVX2 PRS_HAVE_AVX512)
+  target_sources(_fastrspolar PRIVATE src/engine_avx2.cpp src/engine_avx512.cpp)
+  target_compile_definitions(_fastrspolar PRIVATE PRS_HAVE_AVX2 PRS_HAVE_AVX512)
   if(MSVC)
     set_source_files_properties(src/engine_avx2.cpp   PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
     set_source_files_properties(src/engine_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
@@ -85,25 +85,25 @@ endif()
 
 if(MSVC)
   # /fp:precise is the default; do NOT use /fp:fast (breaks the stable r - z evaluation).
-  target_compile_options(_polar_rs PRIVATE /O2)
+  target_compile_options(_fastrspolar PRIVATE /O2)
 else()
   # no -ffast-math: the cancellation-free formulas and Cody-Waite reduction rely on IEEE semantics
-  target_compile_options(_polar_rs PRIVATE -O3 -fno-math-errno)
+  target_compile_options(_fastrspolar PRIVATE -O3 -fno-math-errno)
 endif()
-target_link_libraries(_polar_rs PRIVATE OpenMP::OpenMP_CXX)
+target_link_libraries(_fastrspolar PRIVATE OpenMP::OpenMP_CXX)
 
-# Put the built library next to python/polar_rs.py so `import polar_rs` just works.
-add_custom_command(TARGET _polar_rs POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:_polar_rs> ${CMAKE_CURRENT_SOURCE_DIR}/python/
-  COMMENT "Copying $<TARGET_FILE_NAME:_polar_rs> to python/")
+# Put the built library next to python/fastrspolar.py so `import fastrspolar` just works.
+add_custom_command(TARGET _fastrspolar POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:_fastrspolar> ${CMAKE_CURRENT_SOURCE_DIR}/python/
+  COMMENT "Copying $<TARGET_FILE_NAME:_fastrspolar> to python/")
 # Fail at configure time if the module would not be importable by that interpreter.
 execute_process(COMMAND "${Python_EXECUTABLE}" -c "import importlib.machinery as m; print(m.EXTENSION_SUFFIXES[0])"
                 OUTPUT_VARIABLE _py_suffix OUTPUT_STRIP_TRAILING_WHITESPACE)
-get_target_property(_mod_suffix _polar_rs SUFFIX)
+get_target_property(_mod_suffix _fastrspolar SUFFIX)
 if(_mod_suffix AND _py_suffix AND NOT _mod_suffix STREQUAL _py_suffix)
   message(FATAL_ERROR "Module suffix ${_mod_suffix} does not match ${Python_EXECUTABLE} "
                       "(${_py_suffix}). Delete the build directory and configure again.")
 endif()
-message(STATUS "polar_rs: building for Python ${Python_VERSION} (${Python_EXECUTABLE}), module suffix ${_mod_suffix}")
+message(STATUS "FastRSPolar: building for Python ${Python_VERSION} (${Python_EXECUTABLE}), module suffix ${_mod_suffix}")
 
-install(TARGETS _polar_rs LIBRARY DESTINATION . RUNTIME DESTINATION .)
+install(TARGETS _fastrspolar LIBRARY DESTINATION . RUNTIME DESTINATION .)
